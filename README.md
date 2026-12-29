@@ -2,7 +2,7 @@
 
 An MCP server that lets Claude answer questions about live trains, with a dashboard that shows delays as they happen.
 
-<!-- After you deploy, replace this line with: **[Open the live demo](https://YOUR-APP.onrender.com)** -->
+**[Open the live demo](https://mta-transit-mcp.onrender.com)** (free hosting: the first visit can take a minute or two to wake up)
 
 ![A tour of the five pages: train delays, my commute, planning a trip, predictions and metrics](docs/demo.gif)
 
