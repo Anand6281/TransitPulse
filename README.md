@@ -20,7 +20,7 @@ Ask Claude:
 
 - **Plans trips in chat.** Give two stops, and it finds the best trains, where to change and when you arrive, using live delays across the whole New York subway.
 - **1.4 million train arrivals processed**, with 605 refreshes and none failed.
-- **Machine learning, scored in the open.** A gradient boosting model predicts delays five stops ahead. On its first 465 live arrivals it was 50% closer than the historical average, and closer than the MTA's own estimate.
+- **Machine learning, scored in the open.** A gradient boosting model predicts delays five stops ahead. On its first 1,372 live arrivals it was 32% closer than the historical average, and level with the MTA's own estimate.
 - **Works in more than 150 US places** with free live feeds, or any agency's GTFS Realtime link.
 - **Nine MCP tools and five live pages**, from one Python project with no database server or front-end framework.
 
@@ -65,6 +65,7 @@ flowchart LR
     F[Live transit feeds] --> S
     T[Timetables] --> S
     S[TransitPulse<br>matches trains to the timetable] --> H[(Delay history)]
+    H <--> B[(Postgres, when hosted)]
     H --> M[Predictions]
     M --> D
     S --> P[Trip planner]
@@ -112,18 +113,18 @@ I trained a gradient boosting model on 7,578 saved delays, then asked each metho
 
 In that test the model was 63% closer than the historical average, and tied with assuming the delay stays the same.
 
-**Live results are harder.** These are the first 465 arrivals it predicted during the evening rush on December 29:
+**Live results are harder.** These are the first 1,372 arrivals it predicted, during the evening rush on December 29:
 
 | Method | Average miss, live |
 |---|---|
-| Same delay as now | 1.23 min |
-| Gradient boosting | 1.26 min |
-| The MTA's own estimate | 1.40 min |
-| Usual delay at that stop and hour | 2.54 min |
+| Same delay as now | 1.58 min |
+| Gradient boosting | 1.73 min |
+| The MTA's own estimate | 1.73 min |
+| Usual delay at that stop and hour | 2.56 min |
 
 ![Live scores: the model against simpler methods, and what the model relies on](docs/predictions.png)
 
-It is 50% closer than the average and 10% closer than the MTA's estimate, but still just behind the simplest guess. The chart on the right shows why: the model leans almost entirely on how late the train already is, and has not yet learned much from the stop, line or hour. It retrains as history grows, and the Predictions page keeps score.
+It is 32% closer than the average and level with the MTA's estimate, but behind the simplest guess. The picture is from earlier that evening, at 465 arrivals. Its right side shows why: the model leans almost entirely on how late the train already is, and has not yet learned much from the stop, line or hour. It retrains as history grows, and the Predictions page keeps score.
 
 ## Design decisions
 
@@ -131,6 +132,7 @@ It is 50% closer than the average and 10% closer than the MTA's estimate, but st
 - **A simple baseline before a model.** Without "same delay as now" in the comparison, the model would have looked like a clear win.
 - **Keys stay with their owner.** On the hosted version, an agency key lives in the visitor's browser and is never written to the server's disk or logs.
 - **One worker, and it rests.** Claude Desktop can start several copies of a server. One fetches trains and the others wait. When nobody is watching, it stops downloading.
+- **The database is optional.** The server always works from local files. When hosted, it copies new rows to Postgres every five minutes and before it shuts down, then loads them back when it wakes. If the database is down, the site keeps running.
 - **Pasted links are untrusted.** The server only opens public web addresses, checks each redirect, limits file sizes, and never passes a key on to another site.
 
 ## Run it
@@ -152,7 +154,7 @@ Then open http://localhost:8000. The timetable downloads by itself the first tim
 2. The dashboard is at your Render address. The MCP server is at the same address with `/mcp` on the end.
 3. Anyone can add that `/mcp` address to Claude as a custom connector, with nothing to install.
 
-The free plan sleeps after 15 minutes without visitors and clears saved history when it does. The hosted version has no login and shows only public train data. Set `WEBHOOK_URLS` in Render to send alerts from it.
+The free plan sleeps after 15 minutes without visitors and wipes its disk when it does. To keep the history, create a free Postgres database, for example on [Neon](https://neon.com), and set its connection link as `DATABASE_URL` in Render. To start with history you already have on your computer, run `upload_history.bat` (or `python remember.py`) and restart the service. The hosted version has no login and shows only public train data. Set `WEBHOOK_URLS` in Render to send alerts from it.
 
 ## Updates
 

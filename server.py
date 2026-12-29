@@ -17,6 +17,7 @@ from mcp.types import ToolAnnotations
 import dashboard
 import feeds
 import planner
+import remember
 import transit
 import version
 from metrics import measured
@@ -259,6 +260,7 @@ def web_app():
 
 if __name__ == "__main__":
     if "--web" in sys.argv:
+        remember.start()
         dashboard.start_polling()
         host = "0.0.0.0" if dashboard.PUBLIC_URL else "127.0.0.1"
         transit.log("Dashboard:", dashboard.PUBLIC_URL or f"http://localhost:{dashboard.PORT}")

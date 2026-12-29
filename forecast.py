@@ -24,6 +24,7 @@ except ImportError:
 AHEAD = 5                    # stops between the prediction and the arrival it is about
 FARTHEST = 12                # train on shorter and longer trips too
 ENOUGH = 1500                # saved delays needed before training
+NEWEST = 20_000              # train on at most this many, so a small free host has enough memory
 RETRAIN_AFTER = 6 * 3600
 LEARNED_FROM = {0: "Which line it is", 1: "Direction", 2: "Where the train is now", 3: "Which stop is predicted",
                 5: "Hour of the day", 6: "Weekday or weekend", 7: "How late it is now",
@@ -130,7 +131,8 @@ def backtest(history, stops, x, y, at):
 
 def train():
     try:
-        history = transit.query("SELECT trip, day, route, stop_id, hour, delay FROM delays ORDER BY rowid")
+        history = transit.query("""SELECT trip, day, route, stop_id, hour, delay FROM delays
+                                   ORDER BY rowid DESC LIMIT ?""", (NEWEST,))[::-1]
         update = {"means": usual(history), "rows": len(history)}
         if np is not None and len(history) >= ENOUGH:
             stops = {s: i for i, s in enumerate(sorted({h[3][:-1] for h in history}))}

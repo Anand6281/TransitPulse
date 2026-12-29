@@ -5,3 +5,4 @@ tzdata
 urllib3>=2
 certifi
 scikit-learn>=1.5
+psycopg[binary]>=3.2
