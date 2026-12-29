@@ -4,7 +4,7 @@ An MCP server that lets Claude answer questions about live trains, with a dashbo
 
 <!-- After you deploy, replace this line with: **[Open the live demo](https://YOUR-APP.onrender.com)** -->
 
-![The delay board: a train counts down to the next update, then the board refreshes and is filtered to late trains](docs/demo.gif)
+![A tour of the five pages: train delays, my commute, planning a trip, predictions and metrics](docs/demo.gif)
 
 Ask Claude:
 
@@ -20,7 +20,7 @@ Ask Claude:
 
 - **Plans trips in chat.** Give two stops, and it finds the best trains, where to change and when you arrive, using live delays across the whole New York subway.
 - **1.4 million train arrivals processed**, with 605 refreshes and none failed.
-- **Machine learning, scored in the open.** A gradient boosting model predicts delays five stops ahead, 63% closer than the historical average.
+- **Machine learning, scored in the open.** A gradient boosting model predicts delays five stops ahead. On its first 465 live arrivals it was 50% closer than the historical average, and closer than the MTA's own estimate.
 - **Works in more than 150 US places** with free live feeds, or any agency's GTFS Realtime link.
 - **Nine MCP tools and five live pages**, from one Python project with no database server or front-end framework.
 
@@ -34,11 +34,29 @@ Ask Claude:
 | Predictions | What the model expects for each train, and how accurate it has been |
 | Metrics | Health, speed, data volume, MCP tool calls and prediction results |
 
-| My commute | Server metrics |
-|---|---|
-| <img src="docs/my-commute.png" width="300" alt="Next trains at 42 St with minutes and delays"> | <img src="docs/metrics.png" width="520" alt="Refresh rate, speed, data volume and MCP tool calls"> |
+## See every page
 
-*Pictures replay real trains and measurements recorded by the server on December 27 to 29, 2026.*
+**Train delays.** Trains running late come first, with status changes on the right.
+
+![Train delays page listing late trains and recent status changes](docs/delay-board.png)
+
+**My commute.** Pick a city and a stop, and see what's coming next.
+
+![My commute page with the next trains at 42 St](docs/my-commute.png)
+
+**Plan a trip.** Type two stops and press Find trips.
+
+![Typing two stops, pressing Find trips, and getting a live route with changes](docs/trip.gif)
+
+**Predictions.** What the model expects for each train, next to the MTA's estimate.
+
+![Predictions page with each train's current and expected delay](docs/predictions-live.png)
+
+**Metrics.** Boxes light up when a number changes.
+
+![Metrics page with speed and machine learning results](docs/metrics.png)
+
+*Captured from the running server on December 29, 2026.*
 
 ## How it works
 
@@ -92,11 +110,20 @@ I trained a gradient boosting model on 7,578 saved delays, then asked each metho
 | Gradient boosting | 0.97 min |
 | Usual delay at that stop and hour | 2.65 min |
 
-![Accuracy of the model: 67% of predictions within 1 minute and 90% within 2, compared with simpler methods, and what the model relies on](docs/predictions.png)
+In that test the model was 63% closer than the historical average, and tied with assuming the delay stays the same.
 
-The model is 63% closer than the historical average and ties with assuming the delay stays the same. An earlier test, trained on 5,041 delays, was behind that simple guess (1.00 against 0.80 minutes). The chart on the right explains the tie: the model leans almost entirely on how late the train already is, and has not yet learned much from the stop, line or hour.
+**Live results are harder.** These are the first 465 arrivals it predicted during the evening rush on December 29:
 
-The Predictions page scores every method on live arrivals, next to the MTA's own estimate, and retrains as history grows.
+| Method | Average miss, live |
+|---|---|
+| Same delay as now | 1.23 min |
+| Gradient boosting | 1.26 min |
+| The MTA's own estimate | 1.40 min |
+| Usual delay at that stop and hour | 2.54 min |
+
+![Live scores: the model against simpler methods, and what the model relies on](docs/predictions.png)
+
+It is 50% closer than the average and 10% closer than the MTA's estimate, but still just behind the simplest guess. The chart on the right shows why: the model leans almost entirely on how late the train already is, and has not yet learned much from the stop, line or hour. It retrains as history grows, and the Predictions page keeps score.
 
 ## Design decisions
 
