@@ -1,0 +1,169 @@
+# TransitPulse
+
+An MCP server that lets Claude answer questions about live trains, with a dashboard that shows delays as they happen.
+
+<!-- After you deploy, replace this line with: **[Open the live demo](https://YOUR-APP.onrender.com)** -->
+
+![The delay board: a train counts down to the next update, then the board refreshes and is filtered to late trains](docs/demo.gif)
+
+Ask Claude:
+
+> How do I get from Jamaica Center to Bedford Av?
+>
+> Which A trains are late right now?
+>
+> When's the next train at Park Street in Boston?
+>
+> Open a live dashboard for the E train.
+
+## Highlights
+
+- **Plans trips in chat.** Give two stops, and it finds the best trains, where to change and when you arrive, using live delays across the whole New York subway.
+- **1.4 million train arrivals processed**, with 605 refreshes and none failed.
+- **Machine learning, scored in the open.** A gradient boosting model predicts delays five stops ahead, 63% closer than the historical average.
+- **Works in more than 150 US places** with free live feeds, or any agency's GTFS Realtime link.
+- **Nine MCP tools and five live pages**, from one Python project with no database server or front-end framework.
+
+## What it does
+
+| Page | What it shows |
+|---|---|
+| Train delays | Every A, C, E and shuttle train, how late it is, and alerts to Discord or Slack when that changes |
+| My commute | The next trains at your stop, in any supported city |
+| Plan a trip | Routes between two stops with changes, updated every 30 seconds |
+| Predictions | What the model expects for each train, and how accurate it has been |
+| Metrics | Health, speed, data volume, MCP tool calls and prediction results |
+
+| My commute | Server metrics |
+|---|---|
+| <img src="docs/my-commute.png" width="300" alt="Next trains at 42 St with minutes and delays"> | <img src="docs/metrics.png" width="520" alt="Refresh rate, speed, data volume and MCP tool calls"> |
+
+*Pictures replay real trains and measurements recorded by the server on December 27 to 29, 2026.*
+
+## How it works
+
+```mermaid
+flowchart LR
+    F[Live transit feeds] --> S
+    T[Timetables] --> S
+    S[TransitPulse<br>matches trains to the timetable] --> H[(Delay history)]
+    H --> M[Predictions]
+    M --> D
+    S --> P[Trip planner]
+    P --> C
+    P --> D
+    S -->|MCP| C[Claude and other MCP apps]
+    S -->|live updates| D[Dashboard]
+    S -->|webhooks| A[Discord and Slack]
+```
+
+A live feed says when a train will arrive, not whether that is late. The server matches each live trip to its scheduled trip, works out the delay, and sends the same result to the chat, the dashboard and the alerts.
+
+## Measured so far
+
+From about 5 hours of running on one Windows laptop, December 27 to 29, 2026:
+
+| | |
+|---|---|
+| Train arrivals processed | 1,448,100 |
+| Matched to the timetable | 92% |
+| Refreshes completed | 605, with none failed |
+| Trains tracked at once | up to 134 |
+| Feed download | 409 ms (typical) |
+| Matching and saving | 67 ms (typical) |
+
+## How the trip planner works
+
+It puts every departure in the next three hours in time order and scans them once, keeping the earliest arrival at each station for one, two and three rides. This is known as the connection scan method.
+
+- Live delays, cancellations and skipped stops are applied before the scan, so a late train can change which route wins.
+- An extra change has to save at least 4 minutes to be suggested.
+- Once a route is found, earlier rides are swapped for later ones that still connect, so you wait less on the platform.
+
+I checked it against a separate shortest-path search on 40 random station pairs, and every arrival time matched. A search takes about 0.25 seconds on the New York timetable.
+
+## Can machine learning predict the delay?
+
+I trained a gradient boosting model on 7,578 saved delays, then asked each method how late a train would be five stops later. The test used 447 newer arrivals on trains the model had never seen.
+
+| Method | Average miss |
+|---|---|
+| Same delay as now | 0.96 min |
+| Gradient boosting | 0.97 min |
+| Usual delay at that stop and hour | 2.65 min |
+
+![Accuracy of the model: 67% of predictions within 1 minute and 90% within 2, compared with simpler methods, and what the model relies on](docs/predictions.png)
+
+The model is 63% closer than the historical average and ties with assuming the delay stays the same. An earlier test, trained on 5,041 delays, was behind that simple guess (1.00 against 0.80 minutes). The chart on the right explains the tie: the model leans almost entirely on how late the train already is, and has not yet learned much from the stop, line or hour.
+
+The Predictions page scores every method on live arrivals, next to the MTA's own estimate, and retrains as history grows.
+
+## Design decisions
+
+- **GTFS instead of one agency's API.** Most US agencies publish this format, so one code path covers many cities.
+- **A simple baseline before a model.** Without "same delay as now" in the comparison, the model would have looked like a clear win.
+- **Keys stay with their owner.** On the hosted version, an agency key lives in the visitor's browser and is never written to the server's disk or logs.
+- **One worker, and it rests.** Claude Desktop can start several copies of a server. One fetches trains and the others wait. When nobody is watching, it stops downloading.
+- **Pasted links are untrusted.** The server only opens public web addresses, checks each redirect, limits file sizes, and never passes a key on to another site.
+
+## Run it
+
+You need Python 3.10 or newer.
+
+**With Claude Desktop on Windows:** download this repository, double-click `setup_windows.bat`, and follow the last lines it prints. On a Mac, run `python3 setup_claude.py`.
+
+**Without Claude:**
+
+    pip install -r requirements.txt
+    python server.py --web
+
+Then open http://localhost:8000. The timetable downloads by itself the first time.
+
+## Host it
+
+1. In [Render](https://render.com), choose New, then Blueprint, and pick this repository. `render.yaml` holds the settings.
+2. The dashboard is at your Render address. The MCP server is at the same address with `/mcp` on the end.
+3. Anyone can add that `/mcp` address to Claude as a custom connector, with nothing to install.
+
+The free plan sleeps after 15 minutes without visitors and clears saved history when it does. The hosted version has no login and shows only public train data. Set `WEBHOOK_URLS` in Render to send alerts from it.
+
+## Updates
+
+People who use a hosted address always get the newest version. A copy on someone's own computer checks this repository twice a day, and shows a notice on its pages and in Claude's answers when a newer version is out.
+
+To release an update, raise `VERSION` in `version.py` and push.
+
+## Tools
+
+| Tool | What it does |
+|---|---|
+| `live_arrivals` | Next trains at a New York A, C, E or shuttle station |
+| `late_trains` | Trains running late now, worst first |
+| `worst_stops` | Stops with the highest average delay in the saved history |
+| `predict_delay` | Usual delay for a stop and hour |
+| `plan_trip` | Best trains between two stops, with changes and live delays |
+| `next_arrivals` | Next arrivals at a stop, for any agency |
+| `add_feed` | Add an agency from a pasted link, with its key if needed |
+| `open_commute` | Link to live arrivals for any city |
+| `open_dashboard` | Link to the delay board, filtered to a station or line |
+
+## Files
+
+| File | Job |
+|---|---|
+| `server.py` | MCP tools and startup |
+| `transit.py` | The delay board's feeds, timetable matching, saved history |
+| `feeds.py` | Any other city: feeds, timetables, arrivals |
+| `planner.py` | Trip planning |
+| `forecast.py` | The model, its training and its live scores |
+| `dashboard.py`, `commute.py`, `trip.py`, `predictions.py`, `metrics.py` | The five pages |
+| `theme.py` | The shared look |
+| `version.py` | Version number and update check |
+
+## Known limits
+
+- Trips stay within one agency, with up to two changes, leaving in the next 24 hours.
+- Early and late labels for Boston's Green Line can be wrong, because some live trips don't line up with their scheduled ones.
+- The hosted free plan forgets its history, so predictions there start over.
+
+Train data comes from the MTA and other agencies' public feeds, and the city list from the [Mobility Database](https://mobilitydatabase.org). This project is not affiliated with any transit agency.

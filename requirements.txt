@@ -1,0 +1,7 @@
+mcp>=2,<3
+gtfs-realtime-bindings
+requests
+tzdata
+urllib3>=2
+certifi
+scikit-learn>=1.5
