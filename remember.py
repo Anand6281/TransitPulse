@@ -14,6 +14,7 @@ import threading
 import time
 from contextlib import closing
 from datetime import datetime
+from urllib.parse import unquote, urlsplit
 
 import forecast
 import metrics
@@ -52,9 +53,9 @@ _saving = threading.Lock()
 
 
 def clean(text):
-    """Neon can copy the link inside a command, like psql 'postgresql://...'. Keep only the link."""
-    found = re.search(r"postgres(?:ql)?://[^\s'\"]+", text)
-    return found[0] if found else ""
+    """Keep only the link: Neon can copy it inside a command, and a hidden paste is easy to do twice."""
+    start = r"postgres(?:ql)?://"
+    return max(re.findall(rf"{start}(?:(?!{start})[^\s'\"\x00-\x1f])+", text), key=len, default="")
 
 
 def connect(link):
@@ -153,19 +154,47 @@ def start():
     signal.signal(signal.SIGTERM, stop)  # uvicorn closes the site first, then passes the signal on
 
 
+def copied_text():
+    """What is on the clipboard now, or nothing."""
+    try:
+        import tkinter
+        window = tkinter.Tk()
+        window.withdraw()
+        try:
+            return window.clipboard_get()
+        finally:
+            window.destroy()
+    except Exception:  # no clipboard here, or it holds a picture
+        return ""
+
+
+def reason(error, link):
+    """The error in one line, unless it would show the link or its password."""
+    text = (str(error).splitlines() or [""])[0]
+    secret = unquote(urlsplit(link).password or "")
+    return type(error).__name__ if not text or "://" in text or (secret and secret in text) else text
+
+
 def upload():
     from getpass import getpass
-    print("This copies your saved train delays and predictions to your database.\n"
-          "Copy the connection link from Neon, right-click in this window to paste it, then press Enter.\n"
-          "It stays hidden, so you will not see it appear, and it is not saved on this computer.\n")
-    link = clean(getpass("Link: "))
-    if not link:
-        sys.exit("That is not a connection link. It should start with postgresql://")
-    print("Copying...")
-    try:
-        sent = save(link, ("delays", "forecasts"))
-    except Exception as error:
-        sys.exit(f"It didn't work ({type(error).__name__}). Check the link and your internet, then try again.")
+    print("This copies your saved train delays and predictions to your database.\n")
+    while True:
+        input("1. In Neon, press Connect and copy the link.\n2. Come back here and press Enter. ")
+        link = clean(copied_text()) or clean(getpass(
+            "\nNo link found on the clipboard. Right-click here to paste it, then press Enter (it stays hidden): "))
+        parts = urlsplit(link)
+        if not link or not parts.hostname:
+            print("\nThat is not a connection link. It should start with postgresql://\n")
+            continue
+        if not parts.password or set(parts.password) == {"*"}:
+            print("\nThe link has no password in it. In Neon, choose Show password, then copy it again.\n")
+            continue
+        print(f"\nFound the link for {parts.hostname}. Copying...")
+        try:
+            sent = save(link, ("delays", "forecasts"))
+            break
+        except Exception as error:
+            print(f"It didn't work: {reason(error, link)}\n")
     print(f"Done: {sent.get('delays', 0):,} delays and {sent.get('forecasts', 0):,} predictions copied.")
 
 
