@@ -64,6 +64,9 @@ const line=r=>{const c=el('td');c.append(paint(el('span',shown[r]||r,'tile'),col
 const lanes=(box,rows)=>{const most=Math.max(...rows.map(r=>r.v),.0001);box.replaceChildren(...rows.map(r=>{const d=el('div',null,'lane'+(r.best?' best':'')),b=el('i');
   b.style.width=Math.max(1,100*r.v/most)+'%';d.append(el('span',r.name),b,el('b',r.text));return d}))};
 const blocks=(box,list)=>box.replaceChildren(...list.map(([a,b,c])=>{const d=el('div',null,'block');d.append(el('div',a),el('strong',b),el('div',c));return d}));
+const versus=s=>{const d=Math.round(100*(s.model-s.same))/100;return d>0?
+  ['Gap to the simple guess',d.toFixed(2)+' min','Guessing "same delay as now" still wins. This is the target to beat']:
+  [d?'Lead over the simple guess':'Against the simple guess',d?(-d).toFixed(2)+' min':'Level',d?'Smaller miss than guessing "same delay as now"':'Same miss as guessing "same delay as now"']};
 /*train*/
 let r=null,at=0;
 function table(){
@@ -83,7 +86,7 @@ async function load(){
   blocks($('quality'),q?[['Average miss',min(q.mae),'Also called MAE'],['Within 1 minute',pct(q.within1),'Of its predictions'],
     ['Within 2 minutes',pct(q.within2),'Of its predictions'],['Big misses score',min(q.rmse),'Also called RMSE. Large errors count more'],
     ['Better than average',pct(100*(1-s.model/s.average)),'Smaller miss than the usual delay'],
-    ['Against "same as now"',(d=>d>=0?d+'% better':-d+'% worse')(Math.round(100*(1-s.model/s.same))),'The hardest simple method to beat'],
+    versus(s),
     ['Leaning',Math.abs(q.bias)<.05?'Balanced':Math.abs(q.bias).toFixed(2)+' min',Math.abs(q.bias)<.05?'No tilt to late or early':q.bias>0?'Tends to expect too much delay':'Tends to expect too little delay'],
     [r.kind=='live'?'Arrivals checked':'Arrivals tested',num(s.count),r.kind=='live'?'Real trains, live':'From saved history']]:[]);
   const rows=q?Object.keys(methods).filter(m=>s[m]!=null).sort((a,b)=>s[a]-s[b]):[];

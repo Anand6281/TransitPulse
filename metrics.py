@@ -197,15 +197,17 @@ const pct=v=>v==null?none:v+'%';
 const shown=new Map();
 const words={healthy:'✓ Healthy',slow:'! Running, but updates are slow or failing',starting:'… Starting',resting:'Resting, no page open',down:'✕ Down, no recent updates'};
 const mins=v=>v==null?none:v.toFixed(2)+' min',part=v=>v==null?none:Math.round(v)+'%';
+const versus=s=>{const d=Math.round(100*(s.model-s.same))/100;return d>0?
+  ['Gap to the simple guess',d.toFixed(2)+' min','Guessing "same delay as now" still wins. This is the target to beat']:
+  [d?'Lead over the simple guess':'Against the simple guess',d?(-d).toFixed(2)+' min':'Level',d?'Smaller miss than guessing "same delay as now"':'Same miss as guessing "same delay as now"']};
 const learning=p=>{const s=p&&p.scores,q=s&&s.quality;if(!p)return[];
   const how=!p.library?'Needs the setup to be run again':p.kind=='live'?'On '+num(s.count)+' live arrivals':q?'On '+num(s.count)+' saved arrivals it had not seen':'Still learning';
-  const same=q&&Math.round(100*(1-s.model/s.same));
   return[['Machine learning predictions',[
   ['Average miss',mins(q&&q.mae),how],
   ['Within 1 minute',part(q&&q.within1),'Of its predictions'],
   ['Within 2 minutes',part(q&&q.within2),'Of its predictions'],
   ['Better than average',part(q&&100*(1-s.model/s.average)),'Smaller miss than the usual delay'],
-  ['Against "same as now"',q?Math.abs(same)+'% '+(same>=0?'better':'worse'):none,'The hardest simple method to beat'],
+  q?versus(s):['Gap to the simple guess',none,''],
   ['Predictions made',num(p.made),'Five stops ahead, one per train and stop'],
   ['Checked so far',num(p.live_count),'Compared with the real arrival'],
   ['Learned from',num(p.trained_on),'Saved delays. Last trained '+(p.trained_at||'not yet')]]]]};
